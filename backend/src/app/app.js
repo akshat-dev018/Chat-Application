@@ -3,7 +3,8 @@ import dotenv from "dotenv"
 import cookieparser from "cookie-parser"
 import cors from "cors"
 
-import authRoutes from "../routes/auth.routes.js"
+import authRoutes from "../routes/auth.routes.js";
+import messageRoutes from "../routes/message.routes.js"
 
 dotenv.config();
 
@@ -20,6 +21,8 @@ app.use(
 );
 
 // Routes
-app.use("/api/auth", authRoutes)
+app.use("/api/auth", authRoutes);
+
+app.use("/api/messages",messageRoutes);
 
 export default app
