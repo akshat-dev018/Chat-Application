@@ -41,8 +41,10 @@ export const signup = async (req,res)=>{
             generateToken(newUser._id , res);
             await newUser.save();
             res.status(201).json({
-                message:"User created successfully",
-                newUser
+                _id:user._id,
+                fullName:user.fullName,
+                email:user.email,
+                profilePic: user.profilePic
             })
         }
         else{
@@ -57,7 +59,36 @@ export const signup = async (req,res)=>{
 
 };
 
-export const login = async (req,res)=>{};
+export const login = async (req,res)=>{
+    
+    const {email,password} = req.body;
+
+    try {
+        const user = await userModel.findOne({email});
+        if(!user){
+            return res.status(400).json({message:"Invalid credentials"});
+        }
+
+        const isPasswordValid = await bcrypt.compare(password,user.password);
+
+        if(!isPasswordValid){
+            return res.status(400).json({message:"Invalid credentials"});
+        }
+
+        generateToken(user._id,res);
+
+        res.status(200).json({
+            _id:user._id,
+            fullName:user.fullName,
+            email:user.email,
+            profilePic: user.profilePic
+        })
+    } catch (error) {
+        console.log("Error in login controller:",error.message);
+        res.status(500).json({message:"Internal server errror"});
+    }
+
+};
 
 export const logout = async (req,res)=>{};
 
