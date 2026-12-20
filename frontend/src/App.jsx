@@ -8,6 +8,7 @@ import ProfilePage from './pages/ProfilePage'
 import { Toaster } from 'react-hot-toast'
 import { useAuthStore } from './store/useAuthAtore'
 import { Loader } from 'lucide-react'
+import Navbar from './components/Navbar.jsx'
 
 const App = () => {
   
@@ -27,6 +28,7 @@ const App = () => {
 
   return (
     <div>
+      <Navbar/>
       <Routes>
         <Route path="/" element={authUser ? <Homepage /> : <Navigate to="/login" />} />
         <Route path="/signup" element={!authUser ? <SignupPage /> : <Navigate to="/" />} />

@@ -3,6 +3,7 @@ import AuthImagePattern from "../components/AuthImagePattern";
 import { Link } from "react-router-dom";
 import { Eye, EyeOff, Loader2, Lock, Mail, MessageSquare } from "lucide-react";
 import { useAuthStore } from "../store/useAuthAtore";
+import toast from "react-hot-toast";
 
 const LoginPage = () => {
 
@@ -15,10 +16,7 @@ const LoginPage = () => {
   });
 
   const validateForm = () => {
-    if (!formData.fullName.trim()) {
-      toast.error("Full name is required");
-      return false;
-    }
+
     if (!formData.email.trim()) {
       toast.error("Email is required");
       return false;

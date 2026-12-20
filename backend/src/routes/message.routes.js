@@ -6,7 +6,7 @@ import { getMessages, getUsersForSidebar, sendMessages } from "../controllers/me
 const router = express.Router()
 
 // sidebar users
-router.get("/user",protectRoute,getUsersForSidebar);
+router.get("/users",protectRoute,getUsersForSidebar);
 
 // content of users in that sidebar
 router.get("/:id",protectRoute,getMessages);
