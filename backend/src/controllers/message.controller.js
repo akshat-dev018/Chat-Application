@@ -3,6 +3,8 @@ import messageModel from "../models/message.model.js";
 
 import cloudinary from "../lib/cloudinary.js";
 
+const ONLINE_THRESHOLD_MS = 90 * 1000; // 90 seconds
+
 export const getUsersForSidebar = async(req,res)=>{
     try {
         
@@ -10,7 +12,15 @@ export const getUsersForSidebar = async(req,res)=>{
         
         const filteredUsers = await userModel.find({_id:{$ne:loggedInUserId}}).select("-password");
 
-        res.status(200).json(filteredUsers);
+        const now = Date.now();
+        const usersWithPresence = filteredUsers.map((user) => {
+            const userObj = user.toObject();
+            const lastSeenMs = userObj.lastSeen ? new Date(userObj.lastSeen).getTime() : 0;
+            const isOnline = Boolean(userObj.isOnline && (now - lastSeenMs < ONLINE_THRESHOLD_MS));
+            return { ...userObj, isOnline };
+        });
+
+        res.status(200).json(usersWithPresence);
 
     } catch (error) {
         console.error("Error in getUsersForSidebar:",error.message); 
@@ -50,6 +60,10 @@ export const sendMessages = async(req,res)=>{
 
         const senderId = req.user._id;
 
+        if(!text?.trim() && !image){
+            return res.status(400).json({message:"Message text or image is required"});
+        }
+
         let imageUrl;
         if(image){
             const uploadResponse = await cloudinary.uploader.upload(image);
@@ -59,7 +73,7 @@ export const sendMessages = async(req,res)=>{
         const newMessage = new messageModel({
             senderId,
             receiverId,
-            text,
+            text: text?.trim() || "",
             image:imageUrl
         });
 
@@ -67,7 +81,7 @@ export const sendMessages = async(req,res)=>{
 
         // Implement socket io to send to receiver for real time chat
 
-        res.status(200).json(newMessage);
+        res.status(201).json(newMessage);
 
     } catch (error) {
         console.error("Error in sendMessage:",error.message); 

@@ -4,12 +4,11 @@ import { useState } from 'react';
 import toast from "react-hot-toast"
 import AuthImagePattern from '../components/AuthImagePattern';
 import { Link } from 'react-router-dom';
-import axios from "axios";
 import { useAuthStore } from '../store/useAuthAtore';
 
 const SignupPage = () => {
 
-  const {signup} = useAuthStore();
+  const { signup, isSigningUp } = useAuthStore();
 
   const [formData,setFormData] = useState({
     fullName:"",
@@ -142,8 +141,15 @@ const SignupPage = () => {
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary w-full" >
-              Create Account
+            <button type="submit" className="btn btn-primary w-full" disabled={isSigningUp}>
+              {isSigningUp ? (
+                <>
+                  <Loader2 className="size-5 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                "Create Account"
+              )}
             </button>
           </form>
 

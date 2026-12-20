@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
-// import { useAuthStore } from "./useAuthStore";
+
+const SELECTED_USER_KEY = "chat-selected-user-id";
 
 export const useChatStore = create((set, get) => ({
   messages: [],
@@ -9,17 +10,36 @@ export const useChatStore = create((set, get) => ({
   selectedUser: null,
   isUsersLoading: false,
   isMessagesLoading: false,
- 
 
-  getUsers: async () => {
-    set({ isUsersLoading: true });
+  getUsers: async (options = {}) => {
+    const { silent = false } = options;
+    if (!silent) set({ isUsersLoading: true });
     try {
       const res = await axiosInstance.get("/messages/users");
-      set({ users: res.data });
+      const fetchedUsers = Array.isArray(res.data) ? res.data : [];
+
+      const currentSelected = get().selectedUser;
+      const savedUserId = localStorage.getItem(SELECTED_USER_KEY);
+      const targetId = currentSelected?._id || savedUserId;
+      const updatedSelected = targetId
+        ? fetchedUsers.find((u) => u._id === targetId) || null
+        : null;
+
+      if (!updatedSelected && savedUserId) {
+        localStorage.removeItem(SELECTED_USER_KEY);
+      }
+
+      set({ users: fetchedUsers, selectedUser: updatedSelected });
     } catch (error) {
-      toast.error(error.response?.data?.message || error.response?.data?.error || "Something went wrong");
+      if (!silent) {
+        toast.error(
+          error.response?.data?.message ||
+            error.response?.data?.error ||
+            "Failed to load users"
+        );
+      }
     } finally {
-      set({ isUsersLoading: false });
+      if (!silent) set({ isUsersLoading: false });
     }
   },
 
@@ -27,44 +47,49 @@ export const useChatStore = create((set, get) => ({
     set({ isMessagesLoading: true });
     try {
       const res = await axiosInstance.get(`/messages/${userId}`);
-      set({ messages: res.data });
+      set({ messages: Array.isArray(res.data) ? res.data : [] });
     } catch (error) {
-      toast.error(error.response?.data?.message || error.response?.data?.error || "Something went wrong");
+      toast.error(
+        error.response?.data?.message ||
+          error.response?.data?.error ||
+          "Failed to load messages"
+      );
     } finally {
       set({ isMessagesLoading: false });
     }
   },
+
   sendMessage: async (messageData) => {
     const { selectedUser, messages } = get();
+    if (!selectedUser) return false;
     try {
-      const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
+      const res = await axiosInstance.post(
+        `/messages/send/${selectedUser._id}`,
+        messageData
+      );
       set({ messages: [...messages, res.data] });
+      return true;
     } catch (error) {
-      toast.error(error.response?.data?.message || error.response?.data?.error || "Something went wrong");
+      toast.error(
+        error.response?.data?.message ||
+          error.response?.data?.error ||
+          "Failed to send message"
+      );
+      return false;
     }
   },
 
+  setSelectedUser: (selectedUser) => {
+    if (selectedUser?._id) {
+      localStorage.setItem(SELECTED_USER_KEY, selectedUser._id);
+    } else {
+      localStorage.removeItem(SELECTED_USER_KEY);
+    }
+    set({ selectedUser });
+  },
 
-//  
-//     const { selectedUser } = get();
-//     if (!selectedUser) return;
-
-//     const socket = useAuthStore.getState().socket;
-
-//     socket.on("newMessage", (newMessage) => {
-//       const isMessageSentFromSelectedUser = newMessage.senderId === selectedUser._id;
-//       if (!isMessageSentFromSelectedUser) return;
-
-//       set({
-//         messages: [...get().messages, newMessage],
-//       });
-//     });
-//   },
-
-//   unsubscribeFromMessages: () => {
-//     const socket = useAuthStore.getState().socket;
-//     socket.off("newMessage");
-//   },
-
-  setSelectedUser: (selectedUser) => set({ selectedUser }),
+  clearChatState: () => {
+    localStorage.removeItem(SELECTED_USER_KEY);
+    set({ messages: [], users: [], selectedUser: null });
+  },
 }));
