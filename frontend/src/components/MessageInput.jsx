@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChatStore } from "../store/useChatStore";
 import { Image, Loader2, Send, X } from "lucide-react";
 import toast from "react-hot-toast";
@@ -8,7 +8,55 @@ const MessageInput = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const fileInputRef = useRef(null);
-  const { sendMessage } = useChatStore();
+  const typingTimeoutRef = useRef(null);
+  const isTypingRef = useRef(false);
+  const { sendMessage, selectedUser, emitTyping, emitStopTyping } =
+    useChatStore();
+
+  const stopTypingNow = () => {
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+    if (isTypingRef.current) {
+      emitStopTyping();
+      isTypingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopTypingNow();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedUser?._id]);
+
+  const handleTextChange = (e) => {
+    const value = e.target.value;
+    setText(value);
+
+    if (!value.trim()) {
+      stopTypingNow();
+      return;
+    }
+
+    if (!isTypingRef.current) {
+      emitTyping();
+      isTypingRef.current = true;
+    }
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    typingTimeoutRef.current = setTimeout(() => {
+      if (isTypingRef.current) {
+        emitStopTyping();
+        isTypingRef.current = false;
+      }
+      typingTimeoutRef.current = null;
+    }, 1500);
+  };
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
@@ -35,6 +83,7 @@ const MessageInput = () => {
     e.preventDefault();
     if ((!text.trim() && !imagePreview) || isSending) return;
 
+    stopTypingNow();
     setIsSending(true);
     try {
       const sent = await sendMessage({
@@ -83,7 +132,7 @@ const MessageInput = () => {
             className="w-full input input-bordered rounded-lg input-sm sm:input-md"
             placeholder="Type a message..."
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={handleTextChange}
             disabled={isSending}
           />
           <input

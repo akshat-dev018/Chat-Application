@@ -3,6 +3,8 @@ import messageModel from "../models/message.model.js";
 
 import cloudinary from "../lib/cloudinary.js";
 
+import { io } from "../lib/socket.js";
+
 const ONLINE_THRESHOLD_MS = 90 * 1000; // 90 seconds
 
 export const getUsersForSidebar = async(req,res)=>{
@@ -79,7 +81,8 @@ export const sendMessages = async(req,res)=>{
 
         await newMessage.save();
 
-        // Implement socket io to send to receiver for real time chat
+        // Emit real-time message to all active sockets of receiver
+        io.to(String(receiverId)).emit("newMessage", newMessage);
 
         res.status(201).json(newMessage);
 

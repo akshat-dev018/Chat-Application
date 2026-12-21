@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
+import { useAuthStore } from "./useAuthAtore";
 
 const SELECTED_USER_KEY = "chat-selected-user-id";
 
@@ -10,6 +11,7 @@ export const useChatStore = create((set, get) => ({
   selectedUser: null,
   isUsersLoading: false,
   isMessagesLoading: false,
+  isSelectedUserTyping: false,
 
   getUsers: async (options = {}) => {
     const { silent = false } = options;
@@ -85,11 +87,76 @@ export const useChatStore = create((set, get) => ({
     } else {
       localStorage.removeItem(SELECTED_USER_KEY);
     }
-    set({ selectedUser });
+    set({ selectedUser, isSelectedUserTyping: false });
+  },
+
+  emitTyping: () => {
+    const { selectedUser } = get();
+    const socket = useAuthStore.getState().socket;
+    if (!socket || !selectedUser) return;
+    socket.emit("typing", { receiverId: selectedUser._id });
+  },
+
+  emitStopTyping: () => {
+    const { selectedUser } = get();
+    const socket = useAuthStore.getState().socket;
+    if (!socket || !selectedUser) return;
+    socket.emit("stopTyping", { receiverId: selectedUser._id });
+  },
+
+  subscribeToMessage: () => {
+    const { selectedUser } = get();
+    const socket = useAuthStore.getState().socket;
+    if (!selectedUser || !socket) return;
+
+    socket.off("newMessage");
+    socket.off("typing");
+    socket.off("stopTyping");
+
+    socket.on("newMessage", (newMessage) => {
+      const isMessageFromSelectedUser =
+        String(newMessage.senderId) === String(selectedUser._id);
+      if (!isMessageFromSelectedUser) return;
+
+      const currentMessages = get().messages;
+      if (currentMessages.some((m) => m._id === newMessage._id)) return;
+
+      set({
+        messages: [...currentMessages, newMessage],
+        isSelectedUserTyping: false,
+      });
+    });
+
+    socket.on("typing", ({ senderId }) => {
+      if (String(senderId) === String(selectedUser._id)) {
+        set({ isSelectedUserTyping: true });
+      }
+    });
+
+    socket.on("stopTyping", ({ senderId }) => {
+      if (String(senderId) === String(selectedUser._id)) {
+        set({ isSelectedUserTyping: false });
+      }
+    });
+  },
+
+  unsubscribeToMessage: () => {
+    const socket = useAuthStore.getState().socket;
+    if (socket) {
+      socket.off("newMessage");
+      socket.off("typing");
+      socket.off("stopTyping");
+    }
+    set({ isSelectedUserTyping: false });
   },
 
   clearChatState: () => {
     localStorage.removeItem(SELECTED_USER_KEY);
-    set({ messages: [], users: [], selectedUser: null });
+    set({
+      messages: [],
+      users: [],
+      selectedUser: null,
+      isSelectedUserTyping: false,
+    });
   },
 }));

@@ -8,22 +8,35 @@ import { useAuthStore } from "../store/useAuthAtore";
 import { DEFAULT_AVATAR, formatMessageTime } from "../lib/utils";
 
 const ChatContainer = () => {
-  const { messages, getMessages, isMessagesLoading, selectedUser } =
-    useChatStore();
-  const { authUser } = useAuthStore();
+  const {
+    messages,
+    getMessages,
+    isMessagesLoading,
+    selectedUser,
+    isSelectedUserTyping,
+    subscribeToMessage,
+    unsubscribeToMessage,
+  } = useChatStore();
+  const { authUser, socket } = useAuthStore();
   const messageEndRef = useRef(null);
 
   useEffect(() => {
-    if (selectedUser?._id) {
-      getMessages(selectedUser._id);
-    }
+    if (!selectedUser?._id) return;
+    getMessages(selectedUser._id);
   }, [selectedUser?._id, getMessages]);
 
   useEffect(() => {
-    if (messageEndRef.current && messages.length > 0) {
+    if (!selectedUser?._id || !socket) return;
+    subscribeToMessage();
+
+    return () => unsubscribeToMessage();
+  }, [selectedUser?._id, socket, subscribeToMessage, unsubscribeToMessage]);
+
+  useEffect(() => {
+    if (messageEndRef.current) {
       messageEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages]);
+  }, [messages, isSelectedUserTyping]);
 
   if (isMessagesLoading) {
     return (
@@ -40,7 +53,7 @@ const ChatContainer = () => {
       <ChatHeader />
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.length === 0 ? (
+        {messages.length === 0 && !isSelectedUserTyping ? (
           <div className="flex items-center justify-center h-full text-base-content/50 text-sm">
             No messages yet. Say hello!
           </div>
@@ -51,7 +64,11 @@ const ChatContainer = () => {
               className={`chat ${
                 message.senderId === authUser._id ? "chat-end" : "chat-start"
               }`}
-              ref={index === messages.length - 1 ? messageEndRef : null}
+              ref={
+                !isSelectedUserTyping && index === messages.length - 1
+                  ? messageEndRef
+                  : null
+              }
             >
               <div className="chat-image avatar">
                 <div className="size-10 rounded-full border border-base-300">
@@ -82,6 +99,23 @@ const ChatContainer = () => {
               </div>
             </div>
           ))
+        )}
+
+        {isSelectedUserTyping && (
+          <div className="chat chat-start" ref={messageEndRef}>
+            <div className="chat-image avatar">
+              <div className="size-10 rounded-full border border-base-300">
+                <img
+                  src={selectedUser.profilePic || DEFAULT_AVATAR}
+                  alt={selectedUser.fullName}
+                />
+              </div>
+            </div>
+            <div className="chat-bubble flex items-center gap-1.5 text-sm">
+              <span className="loading loading-dots loading-xs" />
+              <span className="opacity-70">Typing...</span>
+            </div>
+          </div>
         )}
       </div>
 

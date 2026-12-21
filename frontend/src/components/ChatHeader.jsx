@@ -1,12 +1,21 @@
 import { RefreshCw, X } from "lucide-react";
 import { useChatStore } from "../store/useChatStore";
+import { useAuthStore } from "../store/useAuthAtore";
 import { DEFAULT_AVATAR, formatLastSeen } from "../lib/utils";
 
 const ChatHeader = () => {
-  const { selectedUser, setSelectedUser, getMessages, isMessagesLoading } =
-    useChatStore();
+  const {
+    selectedUser,
+    setSelectedUser,
+    getMessages,
+    isMessagesLoading,
+    isSelectedUserTyping,
+  } = useChatStore();
+  const { onlineUsers } = useAuthStore();
 
   if (!selectedUser) return null;
+
+  const isOnline = onlineUsers.includes(selectedUser._id);
 
   return (
     <div className="p-2.5 border-b border-base-300">
@@ -21,7 +30,7 @@ const ChatHeader = () => {
               />
               <span
                 className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-base-100 ${
-                  selectedUser.isOnline ? "bg-green-500" : "bg-zinc-500"
+                  isOnline ? "bg-green-500" : "bg-zinc-500"
                 }`}
               />
             </div>
@@ -30,8 +39,18 @@ const ChatHeader = () => {
           {/* User info */}
           <div>
             <h3 className="font-medium">{selectedUser.fullName}</h3>
-            <p className="text-sm text-base-content/70">
-              {selectedUser.isOnline
+            <p
+              className={`text-sm ${
+                isSelectedUserTyping
+                  ? "text-primary font-medium"
+                  : isOnline
+                  ? "text-green-500"
+                  : "text-base-content/70"
+              }`}
+            >
+              {isSelectedUserTyping
+                ? "Typing..."
+                : isOnline
                 ? "Online"
                 : formatLastSeen(selectedUser.lastSeen)}
             </p>
